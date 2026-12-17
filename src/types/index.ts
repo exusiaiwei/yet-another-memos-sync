@@ -2,6 +2,8 @@
 export interface Memo {
   id?: number | string;
   name?: string;
+  creator?: string;
+  parent?: string;
   uid?: string;
   content: string;
   timestamp?: number;
@@ -35,6 +37,7 @@ export interface MemosProfile {
   apiUrl: string;
   apiToken: string;
   dailyMemoHeader: string;
+  syncTag: string;
   syncDaysLimit: number;
   enabled: boolean;
 }
@@ -50,6 +53,7 @@ export interface MemosSettings {
   createMissingDailyNotes: boolean;
   useCalloutFormat: boolean;
   useListCalloutFormat: boolean;
+  showTimeEmoji: boolean;
   skipImages: boolean;
 
   // Auto sync
@@ -58,8 +62,6 @@ export interface MemosSettings {
   skipIfSyncedToday: boolean;
   periodicSyncInterval: number;
 
-  // Persisted sync state (per profile id -> latest synced unix seconds)
-  lastSyncByProfile: Record<string, string>;
   lastSyncDate: string;
 }
 
@@ -76,8 +78,4 @@ export interface ListMemosOptions {
 
 export interface APIClient {
   listMemos(opts?: ListMemosOptions): Promise<ListMemosPage>;
-}
-
-export interface MemosPaginator {
-  foreach(handler: (dayData: [string, Record<string, string>]) => Promise<void>): Promise<string>;
 }

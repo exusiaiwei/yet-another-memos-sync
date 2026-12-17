@@ -68,16 +68,16 @@ ${changelogContentZh}
 
 ---
 
-**Installation / 安装方法:**
-1. Download the plugin files below / 下载下方的插件文件
-2. Extract to your vault's plugins folder: \`<vault>/.obsidian/plugins/yet-another-memos-sync/\` / 解压到你的库的插件文件夹
-3. Enable the plugin in Obsidian settings / 在 Obsidian 设置中启用插件
+**Manual installation / 手动安装**
+1. Download / 下载 \`main.js\`, \`manifest.json\`, \`styles.css\`
+2. Copy the three files to / 将三个文件复制到 \`<vault>/.obsidian/plugins/yet-another-memos-sync/\`
+3. Enable YAMS in **Settings → Community plugins** / 在**设置 → 社区插件**中启用 YAMS
 
-**Requirements / 系统要求:**
+**Requirements / 系统要求**
 - Obsidian v${minAppVersion} or higher / Obsidian v${minAppVersion} 或更高版本
-- Memos server for sync; not required for local time records. See README for compatibility. / 同步功能需要 Memos 服务器，本地时间记录无需服务器；兼容性见 README。
+- Sync requires a Memos server. Local time records work offline. / 同步需要 Memos 服务器，本地时间记录可离线使用。
 
-**Links / 相关链接:**
+**Links / 相关链接**
 - 📖 [Documentation / 文档](https://github.com/exusiaiwei/yet-another-memos-sync#readme)
 - 🐛 [Report Issues / 报告问题](https://github.com/exusiaiwei/yet-another-memos-sync/issues)
 - 💡 [Feature Requests / 功能建议](https://github.com/exusiaiwei/yet-another-memos-sync/discussions)`;

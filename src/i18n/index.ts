@@ -50,6 +50,25 @@ export interface Translations {
   NO_PROFILES_HINT: string;
 
   // 同步设置
+  SYNC_TAG_NAME: string;
+  SYNC_TAG_DESC: string;
+  INVALID_TAG: string;
+  INVALID_DAYS: string;
+  SHOW_TIME_EMOJI_NAME: string;
+  SHOW_TIME_EMOJI_DESC: string;
+  AUTH_ERROR: string;
+  INVALID_RESPONSE: string;
+  DUPLICATE_TIMESTAMP: string;
+  INCOMPLETE_PAGES: string;
+  PROFILE_REQUIRED: string;
+  PROFILE_HEADER_ERROR: string;
+  SYNC_DAILY_NOTES: string;
+  SECTION_ERROR: string;
+  CONFIRM_DELETIONS: string;
+  DELETIONS_CHANGED: string;
+  SYNC_CANCELLED: string;
+  SYNC_SKIPPED: string;
+  SYNC_UNCHANGED: string;
   DAILY_HEADER_NAME: string;
   DAILY_HEADER_DESC: string;
   ATTACHMENT_FOLDER_NAME: string;

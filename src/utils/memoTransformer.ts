@@ -1,6 +1,7 @@
 import { moment } from 'obsidian';
 import { Memo, Resource, DailyMemo } from '../types';
 import { getTimeEmoji } from './timeEmoji';
+import { DEFAULT_SYNC_TAG } from './syncTag';
 
 /**
  * Generate resource link for attachment
@@ -17,7 +18,8 @@ export function generateResourceLink(resource: Resource): string {
  * Generate safe filename for resource
  */
 export function generateResourceName(resource: Resource): string {
-  return `${resource.id}-${resource.filename?.replace(/[/\\?%*:|"<>]/g, "-")}`;
+  const id = resource.id ?? resource.uid ?? resource.name?.split('/').pop() ?? 'attachment';
+  return `${id}-${resource.filename?.replace(/[/\\?%*:|"<>]/g, "-")}`;
 }
 
 /**
@@ -40,22 +42,17 @@ export function getTimePeriod(hour: number): string {
   return '夜晚';
 }
 
-/**
- * Get enhanced emoji for List Callout format
- * Simplified 4-period system that works perfectly with List Callouts plugin
- */
-export function getListCalloutEmoji(hour: number): string {
-  if (hour >= 5 && hour < 12) return '🌅';   // 早晨 (蓝色主题)
-  if (hour >= 12 && hour < 17) return '☀️';  // 中午 (绿色主题)
-  if (hour >= 17 && hour < 21) return '🌆';  // 傍晚 (橙色主题)
-  return '🌙';                                // 夜晚 (紫色主题)
+export interface MemoFormat {
+  useCalloutFormat?: boolean;
+  useListCalloutFormat?: boolean;
+  skipImages?: boolean;
+  showTimeEmoji?: boolean;
+  syncTag?: string;
 }
 
-/**
- * Transform API memo to markdown format with emoji enhancement
- */
-export function transformMemoToMarkdown(memo: Memo, useCalloutFormat = false, useListCalloutFormat = false, skipImages = false): DailyMemo {
+export function transformMemoToMarkdown(memo: Memo, format: MemoFormat = {}): DailyMemo {
   const { timestamp, content } = memo;
+  const { useCalloutFormat, useListCalloutFormat, skipImages, showTimeEmoji = true, syncTag = DEFAULT_SYNC_TAG } = format;
 
   // Filter out image resources if skipImages is enabled
   const resources = skipImages
@@ -76,8 +73,7 @@ export function transformMemoToMarkdown(memo: Memo, useCalloutFormat = false, us
   const time = momentDate.format("HH:mm");
   const hour = momentDate.hour();
 
-  // Use enhanced emoji for List Callout format
-  const emoji = useListCalloutFormat ? getListCalloutEmoji(hour) : getTimeEmoji(hour);
+  const timeLabel = showTimeEmoji ? `${getTimeEmoji(hour)} ${time}` : time;
 
   // Use callout format if enabled
   if (useCalloutFormat) {
@@ -85,7 +81,7 @@ export function transformMemoToMarkdown(memo: Memo, useCalloutFormat = false, us
     const timePeriod = getTimePeriod(hour);
 
     // Process content for callout format - ensure each line has proper ">" prefix
-    const contentLines = content.trim().split("\n");
+    const contentLines = content.trim().split(/\r?\n/);
     const processedContent = contentLines
       .map(line => line.trim())
       .filter(line => line.length > 0)
@@ -97,7 +93,7 @@ export function transformMemoToMarkdown(memo: Memo, useCalloutFormat = false, us
       "\n>\n" + resources.map(resource => `> ${generateResourceLink(resource)}`).join("\n") : "";
 
     // Create callout with proper formatting and extra newline for separation
-    const finalContent = `> [!${calloutType}] ${emoji} ${time} - ${timePeriod}\n${processedContent}${resourceLines}\n> \n> ^${timestamp}\n`;
+    const finalContent = `> [!${calloutType}] ${timeLabel} - ${timePeriod}\n${processedContent}${resourceLines}\n> \n> ^${timestamp}`;
 
     return {
       date,
@@ -110,16 +106,16 @@ export function transformMemoToMarkdown(memo: Memo, useCalloutFormat = false, us
   if (useListCalloutFormat) {
     // For List Callout format, merge all lines with spaces to maintain background color
     const mergedContent = content.trim().replace(/\n+/g, ' ').replace(/\s+/g, ' ');
-    const taskMatch = mergedContent.match(/(- \[.?\])(.*)/);
+    const taskMatch = mergedContent.match(/^(- \[.?\])\s*(.*)/);
 
     let targetFirstLine: string;
     if (taskMatch) {
-      targetFirstLine = `${taskMatch[1]} ${emoji} ${time} ${taskMatch[2]}`;
+      targetFirstLine = `${taskMatch[1]} ${timeLabel} ${taskMatch[2]}`;
     } else {
-      targetFirstLine = `- ${emoji} ${time} ${mergedContent.replace(/^- /, "")}`;
+      targetFirstLine = `- ${timeLabel} ${mergedContent.replace(/^- /, "")}`;
     }
 
-    targetFirstLine += ` #daily-record ^${timestamp}`;
+    targetFirstLine += ` ${syncTag} ^${timestamp}`;
 
     const targetResourceLines = resources?.length ?
       "\n" + resources.map(resource => `  - ${generateResourceLink(resource)}`).join("\n") : "";
@@ -132,21 +128,21 @@ export function transformMemoToMarkdown(memo: Memo, useCalloutFormat = false, us
   }
 
   // Original list format
-  const [firstLine, ...otherLines] = content.trim().split("\n");
-  const taskMatch = firstLine.match(/(- \[.?\])(.*)/);
+  const [firstLine, ...otherLines] = content.trim().split(/\r?\n/);
+  const taskMatch = firstLine.match(/^(- \[.?\])\s*(.*)/);
   const isCode = /```/.test(firstLine);
 
   let targetFirstLine: string;
   if (taskMatch) {
-    targetFirstLine = `${taskMatch[1]} ${emoji} ${time} ${taskMatch[2]}`;
+    targetFirstLine = `${taskMatch[1]} ${timeLabel} ${taskMatch[2]}`;
   } else if (isCode) {
-    targetFirstLine = `- ${emoji} ${time}`;
+    targetFirstLine = `- ${timeLabel}`;
     otherLines.unshift(firstLine);
   } else {
-    targetFirstLine = `- ${emoji} ${time} ${firstLine.replace(/^- /, "")}`;
+    targetFirstLine = `- ${timeLabel} ${firstLine.replace(/^- /, "")}`;
   }
 
-  targetFirstLine += ` #daily-record ^${timestamp}`;
+  targetFirstLine += ` ${syncTag} ^${timestamp}`;
 
   // Process multi-line content properly (use 2 spaces for list indentation)
   const targetOtherLines = otherLines?.length ?

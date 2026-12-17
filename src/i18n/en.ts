@@ -48,10 +48,29 @@ export const enTranslations: Translations = {
   NO_PROFILES_HINT: 'No profiles yet — click "Add profile" to configure your first Memos account.',
 
   // Sync settings
+  SYNC_TAG_NAME: 'Sync tag',
+  SYNC_TAG_DESC: 'Tag added to list entries for this profile. Leave blank for #daily-record.',
+  INVALID_TAG: 'Enter one tag, such as #memo or #work/notes. Avoid spaces and numbers alone.',
+  INVALID_DAYS: 'Enter a whole number of days, or 0 for all history.',
+  SHOW_TIME_EMOJI_NAME: 'Show time emoji',
+  SHOW_TIME_EMOJI_DESC: 'Turn off to start standard list entries with HH:mm. Local time records are unaffected.',
+  AUTH_ERROR: 'Check the Memos API token and account permissions.',
+  INVALID_RESPONSE: 'Unexpected Memos response. Check the server URL and API version.',
+  DUPLICATE_TIMESTAMP: 'Multiple memos share a second on {date}. Adjust their creation times and retry.',
+  INCOMPLETE_PAGES: 'Could not fetch all pages. Reduce the sync days limit and try again.',
+  PROFILE_REQUIRED: 'Enable a profile and fill in the server URL and API token for each enabled profile.',
+  PROFILE_HEADER_ERROR: 'Use a distinct, nonempty heading for each enabled profile.',
+  SYNC_DAILY_NOTES: 'Check that Daily notes is enabled and its folder and template are available.',
+  SECTION_ERROR: 'Check {date} for exactly one “{header}” heading and unique memo block IDs.',
+  CONFIRM_DELETIONS: 'Remove {count} local entries missing from the server for “{profile}”? This includes any local edits to those entries. Cancel to stop sync.',
+  DELETIONS_CHANGED: 'The entries to remove changed during sync. Review the note and try again.',
+  SYNC_CANCELLED: 'Sync stopped.',
+  SYNC_SKIPPED: 'Skipped {count} missing daily notes. Automatic creation is off.',
+  SYNC_UNCHANGED: 'No changes in the sync range.',
   DAILY_HEADER_NAME: 'Daily Notes Header',
   DAILY_HEADER_DESC: 'Header text for memos section in daily notes',
   ATTACHMENT_FOLDER_NAME: 'Attachment Folder',
-  ATTACHMENT_FOLDER_DESC: 'Folder path to store Memos attachments',
+  ATTACHMENT_FOLDER_DESC: 'Reserved setting. Sync currently inserts links only.',
   CREATE_MISSING_NOTES_NAME: 'Create Missing Daily Notes',
   CREATE_MISSING_NOTES_DESC: 'Automatically create daily note files if they don\'t exist',
   USE_CALLOUT_FORMAT_NAME: 'Use Callout Format',
@@ -66,18 +85,18 @@ export const enTranslations: Translations = {
 
   // Auto sync settings
   AUTO_SYNC_STARTUP_NAME: 'Enable Auto Sync on Startup',
-  AUTO_SYNC_STARTUP_DESC: 'Automatically sync memos when Obsidian starts',
+  AUTO_SYNC_STARTUP_DESC: 'Add missing memos when Obsidian starts',
   STARTUP_DELAY_NAME: 'Startup Sync Delay (seconds)',
   STARTUP_DELAY_DESC: 'Delay before auto sync on startup',
   SKIP_IF_SYNCED_NAME: 'Skip if Synced Today',
   SKIP_IF_SYNCED_DESC: 'Skip startup sync if already synced today',
   PERIODIC_SYNC_NAME: 'Periodic Sync Interval (minutes)',
-  PERIODIC_SYNC_DESC: 'Set to 0 to disable periodic sync',
+  PERIODIC_SYNC_DESC: 'Add missing memos periodically. Set to 0 to disable.',
 
   // Buttons and commands
-  SYNC_MEMOS: 'Smart Sync Memos',
-  INCREMENTAL_SYNC_MEMOS: 'Incremental Sync (New Only)',
-  FORCE_SYNC_MEMOS: 'Force Sync All Memos',
+  SYNC_MEMOS: 'Smart sync memos',
+  INCREMENTAL_SYNC_MEMOS: 'Incremental sync (new only)',
+  FORCE_SYNC_MEMOS: 'Force sync within date range',
 
   // Notification messages
   SYNC_STARTING: '🌅 Starting memos sync...',
@@ -88,7 +107,7 @@ export const enTranslations: Translations = {
   FORCE_SYNC_FAILED: '❌ Force sync failed',
 
   // Error messages
-  NETWORK_ERROR: 'Network error: Unable to connect to',
+  NETWORK_ERROR: 'Could not connect to the Memos server.',
   FETCH_MEMOS_ERROR: 'Unable to fetch memos',
   VIEW_ERROR_LOG: 'View sync error log',
   VIEW_ERROR_LOG_EMPTY: 'No errors logged yet.',

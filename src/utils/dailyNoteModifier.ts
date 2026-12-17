@@ -1,140 +1,122 @@
-/**
- * Daily Note Modifier - handles updating daily notes with memos
- */
+import { mergeTodoStates } from './todoStateManager';
+import { headingTitle, markdownHeadings, memoListItem } from './markdownSections';
 
-import { mergeTodoStates, isSameExceptTodoStates } from './todoStateManager';
+export type SyncMode = 'smart' | 'incremental' | 'force';
 
-import { headingTitle, markdownHeadings } from './markdownSections';
+interface MemoBlock {
+  start: number;
+  end: number;
+  id: string;
+}
+
+export interface NoteUpdate {
+  content: string;
+  deletions: string[];
+}
+
+export class SyncSectionError extends Error {}
+
+// Only recognize complete YAMS list items and callouts. An arbitrary numeric
+// Obsidian block ID, or a fenced example, is not permission to edit a line.
+const callout = /^> \[!(?:info|tip|warning|note)\] (?:(?:🌅|☀️|🌆|🌙|⏰) )?\d\d:\d\d - (?:早晨|中午|傍晚|夜晚)$/u;
+
+function findBlocks(lines: string[]): MemoBlock[] {
+  const blocks: MemoBlock[] = [];
+  let fence = '';
+  for (let i = 0; i < lines.length; i++) {
+    const marker = lines[i].match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && lines[i].trim() === marker) fence = '';
+      continue;
+    }
+    if (marker) {
+      fence = marker;
+      continue;
+    }
+    const match = memoListItem.exec(lines[i]);
+    if (match) {
+      let end = i + 1;
+      while (end < lines.length && lines[end].startsWith('  ')) end++;
+      blocks.push({ start: i, end, id: match[1] });
+      i = end - 1;
+    } else if (callout.test(lines[i])) {
+      const start = i;
+      while (i + 1 < lines.length && lines[i + 1].startsWith('>') && !callout.test(lines[i + 1])) {
+        i++;
+        const id = lines[i].match(/^> \^(\d+)\s*$/)?.[1];
+        if (id) {
+          blocks.push({ start, end: i + 1, id });
+          break;
+        }
+      }
+    }
+  }
+  return blocks;
+}
+
+// Only propose removal when the block ID also denotes this daily note's
+// local date. Short hand-written IDs and time-zone mismatches are left alone.
+function isLocalDay(id: string, date: string): boolean {
+  const local = new Date(Number(id) * 1000);
+  return [local.getFullYear(), String(local.getMonth() + 1).padStart(2, '0'),
+    String(local.getDate()).padStart(2, '0')].join('-') === date;
+}
 
 export class DailyNoteModifier {
-  private dailyMemosHeader: string;
+  constructor(private dailyMemosHeader: string) {}
 
-  constructor(dailyMemosHeader: string) {
-    this.dailyMemosHeader = dailyMemosHeader;
-  }
+  plan(original: string, date: string, fetched: Record<string, string>, mode: SyncMode): NoteUpdate {
+    const headings = markdownHeadings(original);
+    const level = this.dailyMemosHeader.trim().match(/^(#{1,6})\s/)?.[1].length ?? 1;
+    const matches = headings.filter(h => h.level === level && h.title === headingTitle(this.dailyMemosHeader));
+    const unchanged = { content: original, deletions: [] };
+    const ids = Object.keys(fetched);
+    if (!matches.length && !ids.length) return unchanged;
+    if (matches.length !== 1) throw new SyncSectionError(date);
 
-  /**
-   * Modify daily note content with fetched memos
-   * Uses smart incremental update strategy to minimize file changes
-   */
-  modifyDailyNote(
-    originFileContent: string,
-    today: string,
-    fetchedRecordList: Record<string, string>,
-    isIncrementalSync = false,
-  ): string | undefined {
-    const header = this.dailyMemosHeader;
-    const headings = markdownHeadings(originFileContent);
-    const level = header.trim().match(/^(#{1,6})\s/)?.[1].length ?? 1;
-    const matches = headings.filter(h => h.level === level && h.title === headingTitle(header));
-    if (matches.length !== 1) {
-      console.warn(`Expected one header "${header}" for ${today}.`);
-      return;
-    }
-    const section = matches[0];
-    const from = section.end;
-    const to = headings.find(h => h.start >= from)?.start ?? originFileContent.length;
-    const localRecordContent = originFileContent.slice(from, to).trim();
-    const prefix = originFileContent.slice(0, from);
-    const suffix = originFileContent.slice(to);
+    const from = matches[0].end;
+    const to = headings.find(h => h.start >= from)?.start ?? original.length;
+    const eol = original.includes('\r\n') ? '\r\n' : '\n';
+    const lines = original.slice(from, to).split(/\r?\n/);
+    const blocks = findBlocks(lines);
+    const existing = new Set(blocks.map(block => block.id));
+    if (existing.size !== blocks.length) throw new SyncSectionError(date);
+    if (!ids.length && !blocks.length) return unchanged;
+    const additions = ids.filter(id => !existing.has(id)).sort((a, b) => Number(a) - Number(b));
+    if (mode === 'incremental' && !additions.length) return unchanged;
+    const deletions: string[] = [];
+    const output: string[] = [];
+    let next = 0;
+    let offset = 0;
+    const append = (entry: string) => {
+      if (entry.startsWith('>') && output[output.length - 1]?.startsWith('>')) output.push('');
+      output.push(entry.replace(/\n/g, eol));
+    };
 
-    // Parse existing memos in the file
-    const existingMemos = new Map<string, string>();
-    if (localRecordContent) {
-      const memoRegex = /\^(\d+)/g;
-      let match;
-      while ((match = memoRegex.exec(localRecordContent)) !== null) {
-        const timestamp = match[1];
-        // Find the full memo content for this timestamp
-        const memoStartIndex = localRecordContent.lastIndexOf('\n', match.index);
-        const memoEndIndex = localRecordContent.indexOf('\n- ', match.index);
-        const fullMemoEndIndex = localRecordContent.indexOf('\n\n', match.index);
-
-        let memoEnd = memoEndIndex !== -1 ? memoEndIndex : fullMemoEndIndex;
-        if (memoEnd === -1) memoEnd = localRecordContent.length;
-
-        const memoStart = memoStartIndex !== -1 ? memoStartIndex + 1 : 0;
-        const memoContent = localRecordContent.slice(memoStart, memoEnd).trim();
-
-        if (memoContent) {
-          existingMemos.set(timestamp, memoContent);
-        }
-      }
-    }
-
-    // Determine what needs to be updated
-    const updates = new Map<string, string>();
-    const additions = new Map<string, string>();
-    const deletions = new Set<string>();
-
-    // Find additions and updates
-    for (const [timestamp, content] of Object.entries(fetchedRecordList)) {
-      const existingContent = existingMemos.get(timestamp);
-      if (existingContent !== undefined) {
-        const remoteContent = content;
-
-        // Check if contents are the same except for todo states
-        if (isSameExceptTodoStates(existingContent, remoteContent)) {
-          // Merge todo states: preserve local completion status
-          const mergedContent = mergeTodoStates(existingContent, remoteContent);
-          if (mergedContent !== existingContent) {
-            updates.set(timestamp, mergedContent);
-          }
-          // If merged content is same as existing, no update needed
-        } else if (existingContent !== remoteContent) {
-          // Content has changed beyond just todo states
-          // Still merge todo states but update the content
-          const mergedContent = mergeTodoStates(existingContent, remoteContent);
-          updates.set(timestamp, mergedContent);
-        }
-        // If contents are exactly the same, no update needed
+    for (const { id, start, end } of blocks) {
+      for (let i = offset; i < start; i++) output.push(lines[i]);
+      offset = end;
+      while (next < additions.length && Number(additions[next]) < Number(id)) append(fetched[additions[next++]]);
+      const local = lines.slice(start, end).join('\n');
+      if (id in fetched) {
+        append(mode === 'incremental' ? local : mergeTodoStates(local, fetched[id]));
+      } else if (mode === 'force' && isLocalDay(id, date)) {
+        deletions.push(local);
       } else {
-        additions.set(timestamp, content);
+        append(local);
       }
     }
 
-    // Find deletions (existing memos not in fetched list)
-    // CRITICAL: Only perform deletion detection in full sync mode!
-    if (!isIncrementalSync) {
-      for (const timestamp of existingMemos.keys()) {
-        if (!fetchedRecordList[timestamp]) {
-          deletions.add(timestamp);
-        }
-      }
+    if (!blocks.length) {
+      // Put new entries before existing free text, never inside a code fence.
+      if (lines[0] === '' && lines[1] === '') offset = 1;
+      output.push('');
     }
-
-    // If no changes needed, return undefined to indicate no update
-    if (updates.size === 0 && additions.size === 0 && deletions.size === 0) {
-      return undefined;
-    }
-
-    // Create the updated content
-    const allMemos = new Map<string, string>();
-
-    // Keep existing memos that weren't deleted or updated
-    for (const [timestamp, content] of existingMemos) {
-      if (!deletions.has(timestamp) && !updates.has(timestamp)) {
-        allMemos.set(timestamp, content);
-      }
-    }
-
-    // Add updated memos
-    for (const [timestamp, content] of updates) {
-      allMemos.set(timestamp, content);
-    }
-
-    // Add new memos
-    for (const [timestamp, content] of additions) {
-      allMemos.set(timestamp, content);
-    }
-
-    // Sort by timestamp and create final content
-    const sortedMemos = Array.from(allMemos.entries())
-      .sort((a, b) => Number(a[0]) - Number(b[0]))
-      .map(([_, content]) => content)
-      .join("\n");
-
-    const modifiedFileContent = prefix + (prefix.endsWith("\n") ? "" : "\n") + `\n${sortedMemos}\n\n` + suffix;
-    return modifiedFileContent;
+    while (next < additions.length) append(fetched[additions[next++]]);
+    if (!blocks.length && lines[0] !== '') output.push('');
+    for (let i = offset; i < lines.length; i++) output.push(lines[i]);
+    const prefix = original.slice(0, from);
+    const content = prefix + (prefix.endsWith('\n') ? '' : eol) + output.join(eol) + original.slice(to);
+    return { content, deletions };
   }
 }

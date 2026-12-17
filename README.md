@@ -29,15 +29,15 @@ An enhanced Obsidian plugin for synchronizing Memos with daily notes, featuring 
 
 **Yet Another Memos Sync** is an enhanced Obsidian plugin that seamlessly synchronizes your [Memos](https://usememos.com/) with daily notes. Inspired by the original [obsidian-memos-sync](https://github.com/RyoJerryYu/obsidian-memos-sync) plugin, this version offers advanced features including emoji timeline, intelligent formatting, and robust synchronization strategies.
 
-Unlike basic sync tools, it provides visual enhancements, smart synchronization, and supports both modern and legacy Memos API versions.
+Sync is one-way from a configured Memos account into a dedicated daily-note section. Edits in Obsidian stay local.
 
 ## Features
 
 ### 🔄 **Smart Synchronization**
 
-- **Incremental sync** - Only updates changed content for better performance
+- **Incremental sync** adds missing entries, including backdated memos.
 - **Time-limited sync** - Configurable day limits (default: 30 days) to control sync scope
-- **Deletion detection** - Automatically removes deleted memos from your notes
+- **Deletion detection** lets you review the number of missing entries before force sync removes them.
 - **Auto-sync options** - Startup and periodic synchronization capabilities
 
 ### 🎨 **Visual Enhancements**
@@ -55,9 +55,9 @@ Unlike basic sync tools, it provides visual enhancements, smart synchronization,
 
 ### ⚙️ **Flexible Configuration**
 
-- **API version support** - Uses the Memos `/api/v1/memos` API, with a v0.30 time-filter compatibility fallback
+- **API support** covers `/api/v1/memos` and `/api/memos` with automatic time-filter fallback.
 - **Custom headers** - Configurable memo section headers for organization
-- **Attachment handling** - Download and organize memo attachments automatically
+- **Attachment links** are included unless filtered out. YAMS does not download the files.
 - **Daily note integration** - Seamless integration with Daily Notes plugin
 
 ## Installation
@@ -72,7 +72,7 @@ Unlike basic sync tools, it provides visual enhancements, smart synchronization,
 ### Manual Installation
 
 1. Download the latest release from [GitHub Releases](https://github.com/exusiaiwei/yet-another-memos-sync/releases)
-2. Extract the files to `<vault>/.obsidian/plugins/yet-another-memos-sync/`
+2. Copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/yet-another-memos-sync/`
 3. Reload Obsidian and enable the plugin in Settings → Community Plugins
 
 ### Build from Source
@@ -93,11 +93,12 @@ npm run build
 
 ### Basic Setup
 
-1. Open **Settings** → **Yet Another Memos Sync**
-2. Add a profile and configure your Memos server:
-   - **API URL**: Your Memos server address (e.g., `https://your-memos.com`)
-   - **API Token**: Generate from your Memos settings page
-   - **Daily Notes Header**: Match the heading in your daily-note template exactly. No API version selector is required.
+1. Enable **Daily notes** and include a unique heading such as `## 📓 Memos` in the daily-note template and any existing notes that will receive memos.
+2. In **Settings → Yet Another Memos Sync → Profiles**, select **Add profile**. Enter the server URL (e.g. `https://your-memos.com`) and a personal access token. Use a separate heading for each account, including the correct number of `#` characters.
+3. Set **Sync tag** to one tag such as `#memo`, `work/notes` or `#随记`. Blank restores `#daily-record`. This applies to standard lists and List Callouts.
+4. To get a plain timestamp for tools such as Thino, disable both callout formats and **Show time emoji**. For example, a list entry will look like `- 20:08 Note #memo ^1790078932`. Local time records keep their emoji.
+
+**Privacy.** YAMS stores the token in the plugin's `data.json` in your vault. Keep that file private. Sync sends the token, pagination and time filters to the configured Memos server to verify the account and read memos. Use HTTPS. YAMS does not upload note contents. Sync errors are logged locally. Remove sensitive details before sharing logs.
 
 ### Visual Style Selection
 
@@ -115,7 +116,7 @@ Choose one format that best suits your workflow:
 - **Sync Days Limit**: Control sync scope (0 = unlimited, default: 30 days)
 - **Daily Note Headers**: Customize memo section titles
 - **Auto-create Notes**: Automatically create missing daily note files
-- **Attachment Folder**: Configure memo attachment storage location
+- **Skip Images** omits image attachments from synced entries.
 
 </details>
 
@@ -131,17 +132,15 @@ Choose one format that best suits your workflow:
 
 ## Usage
 
-### Basic Operations
+Use the ribbon button for **Smart sync memos**, or select a command from the command palette. Each run reads the configured range, starting at local midnight N days ago. Set **Sync Days Limit** to 0 for all history. A larger range increases network and memory use.
 
-- **🔄 Manual Sync**: Click the sync button in the ribbon or use Command Palette (`Ctrl/Cmd + P` → "Sync Memos")
-- **⚡ Force Sync**: Re-sync all memos, ignoring incremental sync cache
-- **🤖 Auto Sync**: Automatically syncs on Obsidian startup and at periodic intervals (if enabled)
+| Command | What changes in Obsidian |
+| --- | --- |
+| **Incremental sync (new only)** | Adds missing entries. Startup and periodic sync use this mode. |
+| **Smart sync memos** | Adds missing entries and refreshes existing ones, including formatting. Use this after changing a tag or the emoji setting. |
+| **Force sync within date range** | Also checks days missing from the response. Before removing entries it asks for confirmation per profile. Cancel stops the remaining sync. |
 
-### Command Palette Commands
-
-- `Yet Another Memos Sync: Sync Memos` - Standard incremental sync
-- `Yet Another Memos Sync: Force Sync All Memos` - Complete re-sync
-- `Yet Another Memos Sync: Open Settings` - Quick access to plugin settings
+Keep personal notes outside generated entries. Smart and force sync replace their text and indented continuation lines with the server copy, preserving matching list task states. If you change a memo's creation time, its old timestamp can remain until a confirmed cleanup. A cleanup removes local edits to those entries too. Completed writes to other notes or profiles are not rolled back.
 
 ## Visual Formats
 
@@ -194,8 +193,7 @@ The plugin uses a simplified 4-period emoji system for intuitive time organizati
 
 ### Prerequisites
 
-- Node.js (v16 or higher)
-- npm or yarn
+- Node.js 24 and npm
 
 ### Development Setup
 
@@ -217,13 +215,11 @@ npm run build
 npm test
 ```
 
-### Supported Memos Versions
+### Memos compatibility
 
-- **v0.30**: In use by the maintainer. YAMS 1.6.2 added a fallback for HTTP 400 responses caused by changed CEL time-filter types; time limits are still applied locally.
-- **v0.28**: The API response fields are handled, but [issue #5](https://github.com/exusiaiwei/yet-another-memos-sync/issues/5) reports a successful sync notification without new content. The report lacks the installed YAMS version and logs, so its cause remains unconfirmed.
-- Other versions are not covered by a full compatibility test matrix. Matching API fields alone does not prove end-to-end compatibility.
+Tested with local Memos **0.28.0**, **0.30.0** and **26.11.3** servers and a simulated Obsidian vault. Checks covered authentication, time filters, backdated entries, formatting and confirmed removal. The newer [Memos API](https://github.com/usememos/memos/blob/26.11.3/proto/api/memo_service.proto) uses `/api/memos`. YAMS skips replies and other creators' memos when identified by the API.
 
-If sync reports success without writing records, check the installed YAMS version, enabled profile, sync days limit, and exact daily-note heading. Incremental sync only fetches newly created memos; try **Force Sync All Memos** after checking these settings. When reporting an issue, include server/plugin versions and relevant console or sync errors, with tokens and private content removed.
+On 0.28.0, an invalid token can return an empty list with HTTP 200. YAMS checks the account first. The exact cause of [issue #5](https://github.com/exusiaiwei/yet-another-memos-sync/issues/5) is unconfirmed. If nothing appears, check the enabled profile, token, date range and exact heading. **View sync error log** shows recent errors. Two memos created in the same second share a block ID, so sync stops and asks you to adjust a timestamp.
 
 ## Contributing
 

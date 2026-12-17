@@ -2,11 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-17
+
+### 💥 Breaking Changes
+
+- **Smart sync now refreshes existing entries.** Keep personal notes outside synced entries and their indented lines. To keep local edits, use **Incremental sync (new only)**. Startup and periodic sync use this add-only mode.
+- All modes read the configured date range on each run. A limit of 0 fetches all history. Only **Force sync within date range** offers to remove missing entries, with confirmation per profile.
+- Each enabled profile needs its own heading and a valid token. Sync stops if two memos share the same creation second and would overwrite the same block.
+
+### 🎉 Added
+
+- Allow time emoji to be hidden in synced memos (#6) and set a list tag per profile (#7). Existing settings keep emoji and `#daily-record`.
+- Support the unversioned Memos REST API alongside `/api/v1`. Tested against Memos 0.28.0, 0.30.0 and 26.11.3 with a simulated vault.
 
 ### 🔧 Fixed
 
+- Recheck the configured date range for backdated and edited memos. Try timestamp and integer time filters, including midnight. Thanks to @jt196 for the diagnosis and approach in PR #8.
+- Report authentication, pagination, heading and write errors instead of claiming success (#5). Detect removals even when a whole day is empty.
+- Preserve unrelated text in the sync section and local task states when changing the tag or emoji.
 - Locate newly added time records in the live editor after closing the dialog, avoiding stale offsets during file refresh, preceding content changes, and CRLF normalization.
+
+### 📈 Improved
+
+- Update dependencies and run the sync regression tests in CI and before releases.
 
 ## [1.8.1] - 2026-09-07
 

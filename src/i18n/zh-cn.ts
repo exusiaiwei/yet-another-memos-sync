@@ -48,10 +48,29 @@ export const zhCnTranslations: Translations = {
   NO_PROFILES_HINT: '还没有账户配置 — 点击"添加账户"来配置第一个 Memos 账户。',
 
   // Sync settings
+  SYNC_TAG_NAME: '同步标签',
+  SYNC_TAG_DESC: '用于此账户的列表记录，留空使用 #daily-record。',
+  INVALID_TAG: '请填写一个标签，例如 #随记 或 #工作/笔记。不能包含空格或只用数字。',
+  INVALID_DAYS: '请填写非负整数天数，0 表示不限。',
+  SHOW_TIME_EMOJI_NAME: '显示时间 Emoji',
+  SHOW_TIME_EMOJI_DESC: '关闭后，标准列表记录以 HH:mm 开头。不影响本地时间记录。',
+  AUTH_ERROR: '请检查 Memos API 令牌和账户权限。',
+  INVALID_RESPONSE: 'Memos 响应异常，请检查服务器地址和 API 版本。',
+  DUPLICATE_TIMESTAMP: '{date} 有多条备忘录的创建时间精确到秒后相同，请调整时间再同步。',
+  INCOMPLETE_PAGES: '未能获取全部分页，请缩小同步天数范围后重试。',
+  PROFILE_REQUIRED: '请启用账户，并为每个已启用的账户填写服务器地址和 API 令牌。',
+  PROFILE_HEADER_ERROR: '每个已启用的账户都需要独立的非空标题。',
+  SYNC_DAILY_NOTES: '请检查日记插件是否启用，日记文件夹和模板是否可用。',
+  SECTION_ERROR: '请检查 {date} 的日记，确保只有一个“{header}”标题且备忘录块 ID 不重复。',
+  CONFIRM_DELETIONS: '“{profile}”有 {count} 条本地记录未出现在服务器结果中。要删除这些记录及其本地修改吗？取消将停止同步。',
+  DELETIONS_CHANGED: '待删除的记录在同步期间发生变化，请检查日记后重试。',
+  SYNC_CANCELLED: '同步已停止。',
+  SYNC_SKIPPED: '已跳过 {count} 篇缺失的日记。自动创建功能已关闭。',
+  SYNC_UNCHANGED: '同步范围内没有需要更新的内容。',
   DAILY_HEADER_NAME: '日记备忘录标题',
   DAILY_HEADER_DESC: '在日记中显示备忘录的标题',
   ATTACHMENT_FOLDER_NAME: '附件存储文件夹',
-  ATTACHMENT_FOLDER_DESC: '保存 Memos 附件的文件夹路径',
+  ATTACHMENT_FOLDER_DESC: '预留设置。目前同步只插入附件链接。',
   CREATE_MISSING_NOTES_NAME: '创建缺失的日记文件',
   CREATE_MISSING_NOTES_DESC: '如果日记文件不存在，自动创建它们',
   USE_CALLOUT_FORMAT_NAME: '使用 Callout 格式',
@@ -66,18 +85,18 @@ export const zhCnTranslations: Translations = {
 
   // Auto sync settings
   AUTO_SYNC_STARTUP_NAME: '启动时自动同步',
-  AUTO_SYNC_STARTUP_DESC: 'Obsidian 启动时自动同步备忘录',
+  AUTO_SYNC_STARTUP_DESC: 'Obsidian 启动时补齐缺失的备忘录',
   STARTUP_DELAY_NAME: '启动同步延迟（秒）',
   STARTUP_DELAY_DESC: '启动后延迟多少秒开始同步',
   SKIP_IF_SYNCED_NAME: '今日已同步则跳过',
   SKIP_IF_SYNCED_DESC: '如果今天已经同步过则跳过启动同步',
   PERIODIC_SYNC_NAME: '定期同步间隔（分钟）',
-  PERIODIC_SYNC_DESC: '设置为 0 禁用定期同步',
+  PERIODIC_SYNC_DESC: '定期补齐缺失的备忘录。设为 0 即可禁用。',
 
   // Buttons and commands
   SYNC_MEMOS: '智能同步备忘录',
   INCREMENTAL_SYNC_MEMOS: '增量同步（仅新内容）',
-  FORCE_SYNC_MEMOS: '强制同步所有备忘录',
+  FORCE_SYNC_MEMOS: '强制同步范围内的备忘录',
 
   // Notification messages
   SYNC_STARTING: '🌅 开始同步备忘录...',
@@ -88,7 +107,7 @@ export const zhCnTranslations: Translations = {
   FORCE_SYNC_FAILED: '❌ 强制同步失败',
 
   // Error messages
-  NETWORK_ERROR: '网络错误: 无法连接到',
+  NETWORK_ERROR: '无法连接到 Memos 服务器。',
   FETCH_MEMOS_ERROR: '无法获取备忘录',
   VIEW_ERROR_LOG: '查看同步错误日志',
   VIEW_ERROR_LOG_EMPTY: '暂无错误日志。',

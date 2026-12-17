@@ -6,7 +6,7 @@
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-		"test": "node test/timeline.test.mjs",
+		"test": "node --test test/*.test.mjs",
 		"lint": "eslint main.ts src",
 		"lint:fix": "eslint --fix main.ts src",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
@@ -23,18 +23,23 @@
 	"author": "exusiaiwei",
 	"license": "MIT",
 	"devDependencies": {
-		"@types/node": "^16.11.6",
-		"@typescript-eslint/eslint-plugin": "^8.59.3",
-		"@typescript-eslint/parser": "^8.59.3",
-		"esbuild": "0.17.3",
-		"eslint": "^9.39.4",
-		"eslint-plugin-obsidianmd": "^0.3.0",
-		"obsidian": "^1.13.1",
+		"@types/node": "^24.19.5",
+		"@typescript-eslint/eslint-plugin": "^8.76.0",
+		"@typescript-eslint/parser": "^8.76.0",
+		"esbuild": "0.28.2",
+		"eslint": "^9.39.5",
+		"eslint-plugin-obsidianmd": "^0.6.0",
+		"obsidian": "^1.16.0",
 		"tslib": "2.4.0",
 		"typescript": "^5.9.3"
 	},
 	"dependencies": {
-		"moment": "^2.29.4",
-		"obsidian-daily-notes-interface": "^0.9.4"
+		"moment": "^2.31.0",
+		"obsidian-daily-notes-interface": "^0.9.5"
+	},
+	"overrides": {
+		"eslint-plugin-n": {
+			"minimatch@^9.0.5": "^11.0.13"
+		}
 	}
 }

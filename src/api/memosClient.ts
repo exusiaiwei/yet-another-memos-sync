@@ -2,67 +2,88 @@ import { requestUrl, RequestUrlResponse } from 'obsidian';
 import { APIClient, ListMemosOptions, ListMemosPage, Memo } from '../types';
 import { t } from '../i18n/translationManager';
 
-interface ListMemosResponse {
-  memos?: Memo[];
-  nextPageToken?: string;
+export class MemosHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`${t.t(status === 401 || status === 403 ? 'AUTH_ERROR' : 'FETCH_MEMOS_ERROR')} (HTTP ${status})`);
+  }
 }
 
-/**
- * HTTP client for the memos /api/v1/memos endpoint.
- * Supports CEL filter and proper page-token pagination.
- * Uses Obsidian's requestUrl so it works on both desktop and mobile.
- */
+// A valid token is essential. On 0.28 a bad token can still list public
+// memos with HTTP 200, even when the user's private collection is nonempty.
 export class MemosAPIClient implements APIClient {
-  private baseURL: string;
-  private token: string;
+  private apiPath = '/api/v1';
+  private creator = '';
 
-  constructor(baseURL: string, token: string) {
-    this.baseURL = baseURL.replace(/\/$/, '');
-    this.token = token;
+  constructor(private baseURL: string, private token: string) {
+    this.baseURL = baseURL.trim().replace(/\/+$/, '');
+  }
+
+  private async request(path: string, method = 'GET'): Promise<RequestUrlResponse> {
+    try {
+      return await requestUrl({
+        url: this.baseURL + this.apiPath + path,
+        method,
+        headers: { Authorization: `Bearer ${this.token.trim()}`, Accept: 'application/json' },
+        throw: false,
+      });
+    } catch {
+      throw new Error(t.t('NETWORK_ERROR'));
+    }
+  }
+
+  private readJson(response: RequestUrlResponse): unknown {
+    if (response.status !== 200) throw new MemosHttpError(response.status);
+    try {
+      return response.json as unknown;
+    } catch {
+      throw new Error(t.t('INVALID_RESPONSE'));
+    }
+  }
+
+  private async authenticate(): Promise<void> {
+    let response = await this.request('/auth/me');
+    if (response.status === 410 || response.status === 404) {
+      this.apiPath = '/api';
+      response = await this.request('/auth/me');
+      if (response.status === 404) {
+        // Earlier v1 servers used a session or auth status endpoint.
+        this.apiPath = '/api/v1';
+        response = await this.request('/auth/sessions/current');
+        if (response.status === 404) response = await this.request('/auth/status', 'POST');
+      }
+    }
+    // A bad authentication request cannot be fixed by retrying the list filter.
+    if (response.status === 400) throw new Error(t.t('AUTH_ERROR'));
+    const data = this.readJson(response) as { user?: { name?: unknown }, name?: unknown } | null;
+    const name = data?.user?.name ?? data?.name;
+    if (typeof name !== 'string' || !/^users\/[^/\s]+$/.test(name)) {
+      throw new Error(t.t('AUTH_ERROR'));
+    }
+    this.creator = name;
   }
 
   async listMemos(opts: ListMemosOptions = {}): Promise<ListMemosPage> {
+    if (!this.creator) await this.authenticate();
     const params = new URLSearchParams();
     params.set('pageSize', String(opts.pageSize ?? 100));
     if (opts.pageToken) params.set('pageToken', opts.pageToken);
     if (opts.filter) params.set('filter', opts.filter);
 
-    const url = `${this.baseURL}/api/v1/memos?${params.toString()}`;
-
-    let response: RequestUrlResponse;
-    try {
-      response = await requestUrl({
-        url,
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${this.token}`,
-          'Accept': 'application/json',
-        },
-        throw: false,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`${t.t('NETWORK_ERROR')} ${url}. ${message}`);
+    const data = this.readJson(await this.request(`/memos?${params.toString()}`)) as
+      { memos?: Memo[], nextPageToken?: string } | null;
+    if (!Array.isArray(data?.memos) ||
+        (data.nextPageToken !== undefined && typeof data.nextPageToken !== 'string')) {
+      throw new Error(t.t('INVALID_RESPONSE'));
     }
-
-    if (response.status < 200 || response.status >= 300) {
-      const body = response.text || '';
-      // Always log the full body so debugging is possible; only surface a short
-      // summary in the thrown Error since it ends up in a user-facing Notice.
-      console.error(`API request failed: ${response.status}`, body);
-      const summary = body.replace(/\s+/g, ' ').trim().slice(0, 200);
-      const detail = summary ? ` ${summary}${body.length > 200 ? '…' : ''}` : '';
-      throw new Error(`${t.t('FETCH_MEMOS_ERROR')}: HTTP ${response.status}${detail}`);
-    }
-
-    const data = response.json as ListMemosResponse | null;
-    if (!data || !Array.isArray(data.memos)) {
-      console.warn('Unexpected /api/v1/memos response shape:', (response.text || '').slice(0, 500));
-      return { memos: [], nextPageToken: '' };
-    }
-    return {
-      memos: data.memos,
-      nextPageToken: data.nextPageToken ?? '',
-    };
+    // Recent APIs may also list other people's visible memos and replies.
+    const memos = data.memos.filter(memo => {
+      if (!memo || typeof memo !== 'object' ||
+          (memo.creator !== undefined && typeof memo.creator !== 'string') ||
+          (memo.parent != null && typeof memo.parent !== 'string')) {
+        throw new Error(t.t('INVALID_RESPONSE'));
+      }
+      return !memo.parent && (!memo.creator || memo.creator === this.creator);
+    });
+    return { memos, nextPageToken: data.nextPageToken ?? '' };
   }
 }

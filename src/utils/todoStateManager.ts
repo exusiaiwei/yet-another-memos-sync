@@ -3,6 +3,14 @@
  * Handles merging todo checkbox states between local and remote content
  */
 
+// Generated time emoji and the profile tag can both change on reformat.
+function taskKey(text: string): string {
+  return text.trim()
+    .replace(/^(?:🌅|☀️|🌆|🌙|⏰) (?=\d{2}:\d{2} )/u, '')
+    .replace(/ #[^\s#]+ (\^\d+)$/, ' $1')
+    .replace(/^(\d{2}:\d{2}) +/, '$1 ');
+}
+
 /**
  * Extract todo items with their states from content
  */
@@ -16,7 +24,7 @@ export function extractTodoItems(content: string): Map<string, boolean> {
     if (todoMatch) {
       const [, , state, text] = todoMatch;
       const isCompleted = state.toLowerCase() === 'x';
-      const normalizedText = text.trim();
+      const normalizedText = taskKey(text);
       todoMap.set(normalizedText, isCompleted);
     }
   }
@@ -43,7 +51,7 @@ export function mergeTodoStates(localContent: string, remoteContent: string): st
 
     if (todoMatch) {
       const [, prefix, , text] = todoMatch;
-      const normalizedText = text.trim();
+      const normalizedText = taskKey(text);
 
       // Check if we have local state for this todo
       if (localTodos.has(normalizedText)) {

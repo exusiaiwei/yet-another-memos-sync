@@ -1,14 +1,7 @@
-import { buildSync } from 'esbuild';
-import { createRequire } from 'node:module';
+import { load } from './load.mjs';
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-function load(file) {
-  const { outputFiles } = buildSync({ entryPoints: [file], bundle: true, platform: 'node', format: 'cjs', write: false });
-  const module = { exports: {} };
-  new Function('module', 'exports', 'require', outputFiles[0].text)(module, module.exports, createRequire(import.meta.url));
-  return module.exports;
-}
 const { insertTimelineEntry, validateTimelineHeader } = load('src/utils/timelineEntry.ts');
 const { DailyNoteModifier } = load('src/utils/dailyNoteModifier.ts');
 const date = new Date(2026, 8, 7, 17, 10);
@@ -44,25 +37,28 @@ test('local date and emoji boundaries, CRLF notes', () => {
   }
 });
 
-for (const incremental of [false, true]) {
-  test(`${incremental ? 'incremental' : 'full'} sync preserves local section and timer byte for byte`, () => {
+for (const mode of ['force', 'incremental', 'smart']) {
+  test(`${mode} sync preserves local section and timer byte for byte`, () => {
     const local = '## Local\n\n- 🌆 17:10 Activity 〖⏳00:12:34〗\n  continuation  \n\n## Other\nUntouched\n';
-    const original = '# Today\n\n## Memos [me]\n\n- old ^1\n\n' + local;
+    const original = '# Today\n\n## Memos [me]\n\n- 10:00 old #daily-record ^1\n\n' + local;
     const modifier = new DailyNoteModifier('## Memos [me]');
-    const result = modifier.modifyDailyNote(original, '2026-09-07', { 1: '- changed ^1', 2: '- new ^2' }, incremental);
+    const remote = { 1: '- 10:00 changed #daily-record ^1', 2: '- 11:00 new #daily-record ^2' };
+    const result = modifier.plan(original, '2026-09-07', remote, mode).content;
+    assert.ok(result.includes(mode === 'incremental' ? '10:00 old' : '10:00 changed'));
+    assert.ok(result.includes(remote[2]));
     assert.ok(result.endsWith(local));
     assert.ok(result.startsWith('# Today\n\n## Memos [me]\n'));
     assert.equal((result.match(/## Local/g) || []).length, 1);
-    assert.equal(modifier.modifyDailyNote(result, '2026-09-07', { 1: '- changed ^1', 2: '- new ^2' }, incremental), undefined);
-    const before = local + '\n## Memos [me]\n\n- old ^1\n';
-    assert.ok(modifier.modifyDailyNote(before, '2026-09-07', { 2: '- new ^2' }, incremental).startsWith(local));
+    assert.equal(modifier.plan(result, '2026-09-07', remote, mode).content, result);
+    const before = local + '\n## Memos [me]\n\n- 10:00 old #daily-record ^1\n';
+    assert.ok(modifier.plan(before, '2026-09-07', { 2: remote[2] }, mode).content.startsWith(local));
   });
 }
 
 test('sync matches exact heading, not similar titles or fenced examples', () => {
   const prefix = '```\n## Memos\n```\n## Memos archive\nKeep\n';
   const original = prefix + '## Memos\n- old ^1\n## Local\nKeep local\n';
-  const result = new DailyNoteModifier('## Memos').modifyDailyNote(original, 'today', { 2: '- new ^2' });
+  const result = new DailyNoteModifier('## Memos').plan(original, 'today', { 2: '- 12:00 new #memo ^2' }, 'smart').content;
   assert.ok(result.startsWith(prefix));
   assert.ok(result.endsWith('## Local\nKeep local\n'));
 });
