@@ -243,7 +243,7 @@ We welcome contributions from the community! Here's how you can help:
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+The plugin uses [MITNC-1.0](LICENSE). The original Obsidian sample plugin by Dynalist remains under [0BSD](LICENSE-0BSD). Earlier releases retain their original terms.
 
 ### Acknowledgments
 

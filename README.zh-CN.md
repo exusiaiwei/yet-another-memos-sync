@@ -243,7 +243,7 @@ npm test
 
 ## 许可证
 
-本项目采用 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件。
+插件采用 [MITNC-1.0](LICENSE)。Dynalist 提供的 Obsidian 示例插件仍适用 [0BSD](LICENSE-0BSD)。已发布的旧版本沿用各自发布时的许可。
 
 ### 致谢
 

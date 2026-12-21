@@ -21,7 +21,7 @@
 		"timeline"
 	],
 	"author": "exusiaiwei",
-	"license": "MIT",
+	"license": "SEE LICENSE IN LICENSE",
 	"devDependencies": {
 		"@types/node": "^24.19.5",
 		"@typescript-eslint/eslint-plugin": "^8.76.0",
