@@ -1,5 +1,6 @@
 import { MemosProfile, MemosSettings } from './types';
 import { DEFAULT_SYNC_TAG, normalizeSyncTag } from './utils/syncTag';
+import { isTagFilterMode, normalizeTagFilterList } from './utils/tagFilter';
 
 interface LegacySettings {
 	apiUrl?: unknown;
@@ -44,6 +45,8 @@ export function defaultProfile(): MemosProfile {
 		dailyMemoHeader: '## 📓 Memos',
 		syncDaysLimit: 30,
 		syncTag: DEFAULT_SYNC_TAG,
+		tagFilterMode: 'none',
+		tagFilterTags: [],
 		enabled: true,
 	};
 }
@@ -78,6 +81,8 @@ export function migrateSettings(raw: unknown): MemosSettings {
 		profile.syncTag = typeof profile.syncTag === 'string'
 			? normalizeSyncTag(profile.syncTag) ?? DEFAULT_SYNC_TAG
 			: DEFAULT_SYNC_TAG;
+		profile.tagFilterMode = isTagFilterMode(profile.tagFilterMode) ? profile.tagFilterMode : 'none';
+		profile.tagFilterTags = normalizeTagFilterList(profile.tagFilterTags);
 	}
 	if (typeof merged.lastSyncDate !== 'string') {
 		merged.lastSyncDate = '';

@@ -6,6 +6,7 @@ export interface Memo {
   parent?: string;
   uid?: string;
   content: string;
+  tags?: string[];
   timestamp?: number;
   createdTs?: number;
   createdAt?: string;
@@ -31,6 +32,13 @@ export interface DailyMemo {
   content: string;
 }
 
+export type TagFilterMode = 'none' | 'include' | 'exclude';
+
+export interface TagFilter {
+  mode: TagFilterMode;
+  tags: string[];
+}
+
 export interface MemosProfile {
   id: string;
   name: string;
@@ -38,6 +46,8 @@ export interface MemosProfile {
   apiToken: string;
   dailyMemoHeader: string;
   syncTag: string;
+  tagFilterMode: TagFilterMode;
+  tagFilterTags: string[];
   syncDaysLimit: number;
   enabled: boolean;
 }

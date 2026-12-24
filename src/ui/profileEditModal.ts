@@ -1,12 +1,14 @@
 import { App, Modal, Setting, ButtonComponent, Notice } from 'obsidian';
 import { defaultProfile } from '../settings';
-import { MemosProfile } from '../types';
+import { MemosProfile, TagFilterMode } from '../types';
 import { DEFAULT_SYNC_TAG, normalizeSyncTag } from '../utils/syncTag';
+import { isTagFilterMode, parseTagFilterInput } from '../utils/tagFilter';
 import { t } from '../i18n/translationManager';
 import type YetAnotherMemosSyncPlugin from '../../main';
 
 export class ProfileEditModal extends Modal {
 	private draft: MemosProfile;
+	private tagFilterText: string;
 
 	constructor(
 		app: App,
@@ -15,7 +17,8 @@ export class ProfileEditModal extends Modal {
 		private onSaved: () => void,
 	) {
 		super(app);
-		this.draft = profile ? { ...profile } : defaultProfile();
+		this.draft = profile ? { ...profile, tagFilterTags: [...profile.tagFilterTags] } : defaultProfile();
+		this.tagFilterText = this.draft.tagFilterTags.join(', ');
 	}
 
 	onOpen(): void {
@@ -69,6 +72,30 @@ export class ProfileEditModal extends Modal {
 				.setValue(this.draft.syncTag)
 				.onChange(value => { this.draft.syncTag = value; }));
 
+		let tagsSetting: Setting;
+		new Setting(contentEl)
+			.setName(t.t('TAG_FILTER_MODE_NAME'))
+			.setDesc(t.t('TAG_FILTER_MODE_DESC'))
+			.addDropdown(dropdown => dropdown
+				.addOption('none', t.t('TAG_FILTER_MODE_NONE'))
+				.addOption('include', t.t('TAG_FILTER_MODE_INCLUDE'))
+				.addOption('exclude', t.t('TAG_FILTER_MODE_EXCLUDE'))
+				.setValue(this.draft.tagFilterMode)
+				.onChange(value => {
+					const mode: TagFilterMode = isTagFilterMode(value) ? value : 'none';
+					this.draft.tagFilterMode = mode;
+					tagsSetting.settingEl.toggle(mode !== 'none');
+				}));
+
+		tagsSetting = new Setting(contentEl)
+			.setName(t.t('TAG_FILTER_TAGS_NAME'))
+			.setDesc(t.t('TAG_FILTER_TAGS_DESC'))
+			.addTextArea(text => text
+				.setPlaceholder('work, #dev/api')
+				.setValue(this.tagFilterText)
+				.onChange(value => { this.tagFilterText = value; }));
+		tagsSetting.settingEl.toggle(this.draft.tagFilterMode !== 'none');
+
 		new Setting(contentEl)
 			.setName(t.t('SYNC_DAYS_LIMIT_NAME'))
 			.setDesc(t.t('SYNC_DAYS_LIMIT_DESC'))
@@ -93,6 +120,14 @@ export class ProfileEditModal extends Modal {
 				if (!Number.isSafeInteger(this.draft.syncDaysLimit) || this.draft.syncDaysLimit < 0) {
 					new Notice(t.t('INVALID_DAYS'));
 					return;
+				}
+				const parsedFilter = parseTagFilterInput(this.tagFilterText);
+				if (this.draft.tagFilterMode !== 'none' && parsedFilter.invalid.length > 0) {
+					new Notice(t.tWithParams('INVALID_FILTER_TAGS', { tags: parsedFilter.invalid.join(', ') }));
+					return;
+				}
+				if (parsedFilter.invalid.length === 0) {
+					this.draft.tagFilterTags = parsedFilter.tags;
 				}
 				this.draft.syncTag = tag;
 				this.draft.apiUrl = this.draft.apiUrl.trim();

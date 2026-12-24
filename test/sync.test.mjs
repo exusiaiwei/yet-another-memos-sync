@@ -4,6 +4,7 @@ import moment from 'moment';
 import { load } from './load.mjs';
 
 const { migrateSettings } = load('src/settings.ts');
+const { parseTagFilterInput, extractMemoTags, matchesTagFilter } = load('src/utils/tagFilter.ts');
 const today = moment().startOf('day');
 const day = (offset = 0) => today.clone().add(offset, 'days');
 const date = offset => day(offset).format('YYYY-MM-DD');
@@ -202,4 +203,109 @@ test('disabled creation reports skipped files, unloading during the fetch preven
   f.manager.stop();
   assert.equal(await pending, null);
   assert.equal(f.writes.length, 0);
+});
+
+test('parseTagFilterInput normalizes, deduplicates case-insensitively and reports invalid tags', () => {
+  const result = parseTagFilterInput(' #Work, work, #dev/api\n工作，123, bad tag, ');
+  assert.deepEqual(result.tags, ['Work', 'dev/api', '工作']);
+  assert.deepEqual(result.invalid, ['123', 'bad tag']);
+});
+
+test('extractMemoTags prefers memo.tags and falls back to content ignoring code and URL anchors', () => {
+  assert.deepEqual(
+    extractMemoTags({ content: '#ignored', tags: ['#Work', 'dev/api', ''] }),
+    ['Work', 'dev/api'],
+  );
+  assert.deepEqual(
+    extractMemoTags({
+      content: 'Note #Work and #工作/笔记\nSee https://example.com#anchor and `#inline`\n```\n#code\n```\nYear #2026 #dev/api',
+    }),
+    ['Work', '工作/笔记', 'dev/api'],
+  );
+});
+
+test('matchesTagFilter supports none, include, exclude, sub-tags, case-insensitivity and empty lists', () => {
+  const workSub = { content: '#Work/Meeting standup' };
+  const life = { content: '#life dinner' };
+  const untagged = { content: 'plain note' };
+
+  assert.equal(matchesTagFilter(untagged), true);
+  assert.equal(matchesTagFilter(untagged, { mode: 'none', tags: ['work'] }), true);
+  assert.equal(matchesTagFilter(untagged, { mode: 'include', tags: [] }), true);
+  assert.equal(matchesTagFilter(untagged, { mode: 'exclude', tags: [] }), true);
+
+  const includeWork = { mode: 'include', tags: ['work'] };
+  assert.equal(matchesTagFilter(workSub, includeWork), true);
+  assert.equal(matchesTagFilter(life, includeWork), false);
+  assert.equal(matchesTagFilter(untagged, includeWork), false);
+
+  const excludeWork = { mode: 'exclude', tags: ['WORK'] };
+  assert.equal(matchesTagFilter(workSub, excludeWork), false);
+  assert.equal(matchesTagFilter(life, excludeWork), true);
+  assert.equal(matchesTagFilter(untagged, excludeWork), true);
+});
+
+test('migrateSettings defaults tagFilterMode and tagFilterTags for legacy profiles', () => {
+  const migrated = migrateSettings({ profiles: [{ ...profile }] });
+  assert.equal(migrated.profiles[0].tagFilterMode, 'none');
+  assert.deepEqual(migrated.profiles[0].tagFilterTags, []);
+
+  const invalid = migrateSettings({
+    profiles: [{ ...profile, tagFilterMode: 'bogus', tagFilterTags: ['#Work', 'work', '123', 42] }],
+  });
+  assert.equal(invalid.profiles[0].tagFilterMode, 'none');
+  assert.deepEqual(invalid.profiles[0].tagFilterTags, ['Work']);
+});
+
+test('whitelist profile syncs only matching memos including sub-tags', async () => {
+  const f = fixture([account, page([
+    { ...memo(0, 'standup #work/meeting'), createTime: day(0).add(1, 'minutes').toISOString() },
+    { ...memo(0, 'lunch #life'), createTime: day(0).add(2, 'minutes').toISOString() },
+    { ...memo(0, 'plain note'), createTime: day(0).add(3, 'minutes').toISOString() },
+  ])], {
+    profiles: [{ ...profile, tagFilterMode: 'include', tagFilterTags: ['work'] }],
+  });
+  const file = f.put(0, header);
+  await f.sync();
+  assert.match(file.content, /standup #work\/meeting/);
+  assert.doesNotMatch(file.content, /lunch #life/);
+  assert.doesNotMatch(file.content, /plain note/);
+});
+
+test('blacklist profile excludes matching memos and keeps untagged notes', async () => {
+  const f = fixture([account, page([
+    { ...memo(0, 'secret'), tags: ['private/notes'], createTime: day(0).add(1, 'minutes').toISOString() },
+    { ...memo(0, 'public note'), createTime: day(0).add(2, 'minutes').toISOString() },
+    { ...memo(0, 'hobby #life'), createTime: day(0).add(3, 'minutes').toISOString() },
+  ])], {
+    profiles: [{ ...profile, tagFilterMode: 'exclude', tagFilterTags: ['private'] }],
+  });
+  const file = f.put(0, header);
+  await f.sync();
+  assert.doesNotMatch(file.content, /secret/);
+  assert.match(file.content, /public note/);
+  assert.match(file.content, /hobby #life/);
+});
+
+test('two profiles on the same server split memos by tag into distinct headings', async () => {
+  const memos = [
+    { ...memo(0, 'sprint #work'), createTime: day(0).add(1, 'minutes').toISOString() },
+    { ...memo(0, 'dinner #life'), createTime: day(0).add(2, 'minutes').toISOString() },
+    { ...memo(0, 'random thought'), createTime: day(0).add(3, 'minutes').toISOString() },
+  ];
+  const f = fixture([account, page(memos), account, page(memos)], {
+    profiles: [
+      { ...profile, id: 'work', name: 'Work', dailyMemoHeader: '## Work', tagFilterMode: 'include', tagFilterTags: ['work'] },
+      { ...profile, id: 'life', name: 'Life', dailyMemoHeader: '## Life', tagFilterMode: 'exclude', tagFilterTags: ['work'] },
+    ],
+  });
+  const file = f.put(0, '## Work\n\n## Life\n');
+  await f.sync();
+  const [workSection, lifeSection] = file.content.split('## Life');
+  assert.match(workSection, /sprint #work/);
+  assert.doesNotMatch(workSection, /dinner #life/);
+  assert.doesNotMatch(workSection, /random thought/);
+  assert.doesNotMatch(lifeSection, /sprint #work/);
+  assert.match(lifeSection, /dinner #life/);
+  assert.match(lifeSection, /random thought/);
 });
