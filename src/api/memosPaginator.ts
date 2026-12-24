@@ -1,7 +1,8 @@
 import { moment } from 'obsidian';
-import { APIClient, ListMemosPage, Memo } from '../types';
+import { APIClient, ListMemosPage, Memo, TagFilter } from '../types';
 import { t } from '../i18n/translationManager';
 import { MemoFormat, transformMemoToMarkdown } from '../utils/memoTransformer';
+import { matchesTagFilter } from '../utils/tagFilter';
 import { MemosHttpError } from './memosClient';
 
 const PAGE_SIZE = 200;
@@ -22,7 +23,12 @@ export interface MemosWindow {
 // Creation time is editable. A high-water mark would lose backdated memos
 // and let a future memo hide everything created before that date (PR #8).
 export class SimpleMemosPaginator {
-  constructor(private client: APIClient, private format: MemoFormat, private syncDaysLimit: number) {}
+  constructor(
+    private client: APIClient,
+    private format: MemoFormat,
+    private syncDaysLimit: number,
+    private tagFilter?: TagFilter,
+  ) {}
 
   async collect(): Promise<MemosWindow> {
     const dailyMemosByDay: MemosWindow['dailyMemosByDay'] = {};
@@ -60,6 +66,7 @@ export class SimpleMemosPaginator {
         if (typeof memo.content !== 'string' || !Array.isArray(resources)) {
           throw new Error(t.t('INVALID_RESPONSE'));
         }
+        if (!matchesTagFilter(memo, this.tagFilter)) continue;
         const entry = transformMemoToMarkdown({ timestamp, content: memo.content, resources }, this.format);
         const day = dailyMemosByDay[entry.date] ??= {};
         if (entry.timestamp in day) {

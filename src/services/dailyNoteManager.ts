@@ -91,7 +91,10 @@ export class DailyNoteManager {
       showTimeEmoji: settings.showTimeEmoji,
       skipImages: settings.skipImages,
       syncTag: profile.syncTag,
-    }, profile.syncDaysLimit);
+    }, profile.syncDaysLimit, {
+      mode: profile.tagFilterMode,
+      tags: profile.tagFilterTags,
+    });
     const { dailyMemosByDay, cutoffTimestamp } = await paginator.collect();
     if (this.stopped) return false;
 

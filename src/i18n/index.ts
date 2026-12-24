@@ -52,6 +52,14 @@ export interface Translations {
   // 同步设置
   SYNC_TAG_NAME: string;
   SYNC_TAG_DESC: string;
+  TAG_FILTER_MODE_NAME: string;
+  TAG_FILTER_MODE_DESC: string;
+  TAG_FILTER_MODE_NONE: string;
+  TAG_FILTER_MODE_INCLUDE: string;
+  TAG_FILTER_MODE_EXCLUDE: string;
+  TAG_FILTER_TAGS_NAME: string;
+  TAG_FILTER_TAGS_DESC: string;
+  INVALID_FILTER_TAGS: string;
   INVALID_TAG: string;
   INVALID_DAYS: string;
   SHOW_TIME_EMOJI_NAME: string;
